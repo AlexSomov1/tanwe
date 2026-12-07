@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.turbo/
+apps/backend/prisma/dev.db
+apps/backend/generated/
+.vscode/
+coverage/
+*.tsbuildinfo

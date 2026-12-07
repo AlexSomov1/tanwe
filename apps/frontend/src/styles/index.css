@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Color tokens as CSS custom properties (space-separated RGB channels, so
+ * Tailwind's `rgb(var(--x) / <alpha-value>)` pattern in tailwind.config.js
+ * can still apply opacity modifiers like `bg-surface/50`).
+ *
+ * `:root` is the light palette (the default — matches Telegram's own
+ * default light theme). `:root.dark` overrides it. Toggling the `dark`
+ * class on `<html>` is what actually switches the app's theme; see
+ * `applyTelegramColorScheme()` in `src/lib/telegram.ts`, which keeps that
+ * class in sync with Telegram's live `colorScheme` on launch and whenever
+ * the user changes their Telegram theme.
+ */
+:root {
+  color-scheme: light;
+
+  --color-bg: 246 248 246;
+  --color-surface: 255 255 255;
+  --color-surface-hover: 239 243 239;
+  --color-border: 225 230 224;
+
+  --color-ink: 20 23 26;
+  --color-ink-muted: 91 101 95;
+  --color-ink-faint: 139 147 141;
+  --color-ink-body: 58 66 60;
+
+  --color-accent: 24 154 99;
+  --color-accent-hover: 14 122 78;
+  --color-accent-soft: 225 244 234;
+  --color-accent-soft-text: 18 128 79;
+  --color-accent-soft-border: 191 227 206;
+
+  --color-partner: 217 96 62;
+  --color-partner-soft: 252 231 224;
+  --color-partner-soft-text: 184 75 41;
+  --color-girl: 199 53 73;
+  --color-girl-soft: 251 229 233;
+  --color-girl-soft-text: 174 39 59;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --color-bg: 11 11 15;
+  --color-surface: 23 23 29;
+  --color-surface-hover: 30 30 38;
+  --color-border: 38 38 47;
+
+  --color-ink: 242 242 245;
+  --color-ink-muted: 151 151 166;
+  --color-ink-faint: 92 92 107;
+  --color-ink-body: 215 215 221;
+
+  --color-accent: 74 222 154;
+  --color-accent-hover: 124 233 179;
+  --color-accent-soft: 22 48 42;
+  --color-accent-soft-text: 74 222 154;
+  --color-accent-soft-border: 31 74 59;
+
+  --color-partner: 255 139 107;
+  --color-partner-soft: 58 34 48;
+  --color-partner-soft-text: 255 139 107;
+  --color-girl: 255 117 136;
+  --color-girl-soft: 63 29 40;
+  --color-girl-soft-text: 255 141 158;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  /* Keep the top clear without lifting the bottom navigation off the viewport edge. */
+  padding-top: env(safe-area-inset-top);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.home-aura {
+  background: radial-gradient(circle,
+    rgb(var(--color-accent) / 0.18) 0%,
+    rgb(var(--color-accent) / 0.09) 38%,
+    rgb(var(--color-accent) / 0.03) 68%,
+    rgb(var(--color-accent) / 0) 100%);
+  filter: blur(30px);
+}
+
+.week-event-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* Event colors are named choices, with a separate palette for each theme. */
+.event-color[data-event-color="GREEN"] {
+  --event-solid: var(--color-accent);
+  --event-bg: var(--color-accent-soft);
+  --event-border: var(--color-accent-soft-border);
+  --event-text: var(--color-accent-soft-text);
+}
+
+.event-color[data-event-color="FOREST"] {
+  --event-solid: 12 91 56;
+  --event-bg: 206 229 214;
+  --event-border: 147 196 163;
+  --event-text: 11 77 46;
+}
+.event-color[data-event-color="BLUE"] {
+  --event-solid: 48 112 193;
+  --event-bg: 230 240 253;
+  --event-border: 189 215 244;
+  --event-text: 37 94 170;
+}
+.event-color[data-event-color="VIOLET"] {
+  --event-solid: 125 89 185;
+  --event-bg: 241 234 251;
+  --event-border: 215 197 238;
+  --event-text: 105 69 160;
+}
+.event-color[data-event-color="AMBER"] {
+  --event-solid: 180 114 24;
+  --event-bg: 251 241 220;
+  --event-border: 237 210 159;
+  --event-text: 143 87 16;
+}
+.event-color[data-event-color="ROSE"] {
+  --event-solid: 190 72 105;
+  --event-bg: 252 231 238;
+  --event-border: 239 192 205;
+  --event-text: 160 49 80;
+}
+
+:root.dark .event-color[data-event-color="FOREST"] {
+  --event-solid: 25 128 82;
+  --event-bg: 15 35 27;
+  --event-border: 29 75 52;
+  --event-text: 74 197 130;
+}
+:root.dark .event-color[data-event-color="BLUE"] {
+  --event-solid: 100 170 251;
+  --event-bg: 23 37 57;
+  --event-border: 44 69 101;
+  --event-text: 124 184 255;
+}
+:root.dark .event-color[data-event-color="VIOLET"] {
+  --event-solid: 179 139 244;
+  --event-bg: 39 29 57;
+  --event-border: 76 54 105;
+  --event-text: 199 166 255;
+}
+:root.dark .event-color[data-event-color="AMBER"] {
+  --event-solid: 230 169 74;
+  --event-bg: 50 39 23;
+  --event-border: 92 68 34;
+  --event-text: 242 188 98;
+}
+:root.dark .event-color[data-event-color="ROSE"] {
+  --event-solid: 244 126 160;
+  --event-bg: 55 28 40;
+  --event-border: 101 51 69;
+  --event-text: 255 148 177;
+}
+
+.event-color-surface {
+  background-color: rgb(var(--event-bg));
+  border-color: rgb(var(--event-border));
+}
+.event-color-dot, .event-color-swatch { background-color: rgb(var(--event-solid)); }
+.event-color-text { color: rgb(var(--event-text)); }
+
+.pair-photo-placeholder {
+  background: radial-gradient(circle at 35% 20%, rgb(var(--color-accent) / 0.16), transparent 62%),
+    radial-gradient(circle at 85% 90%, rgb(var(--color-partner) / 0.11), transparent 60%),
+    rgb(var(--color-surface));
+}

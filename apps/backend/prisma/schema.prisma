@@ -1,0 +1,329 @@
+// Prisma schema for Tanwe
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  OPEN
+  IN_PROGRESS
+  DONE
+}
+
+enum Recurrence {
+  NONE
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum EventColor {
+  GREEN
+  FOREST
+  BLUE
+  VIOLET
+  AMBER
+  ROSE
+}
+
+enum GrowthActivityKind {
+  TASK_CREATED
+  TASK_COMPLETED
+  SHARED_EVENT_CREATED
+  APP_VISIT
+}
+
+enum NotificationKind {
+  EVENT_REMINDER
+  NEW_TASK
+  TASK_COMPLETED
+  NEW_WISHLIST_ITEM
+  GROWTH_STAGE_CHANGED
+}
+
+model User {
+  id           String  @id @default(cuid())
+  telegramId   BigInt  @unique @map("telegram_id")
+  firstName    String  @map("first_name")
+  lastName     String? @map("last_name")
+  username     String?
+  photoUrl     String? @map("photo_url")
+  languageCode String? @map("language_code")
+
+  // Name the user picked on the NameStep screen. null until they've been
+  // through onboarding once — the frontend uses that to decide whether to
+  // show NameStep at all (see GET /api/me's `needsName` flag).
+  displayName String? @map("display_name")
+
+  // The owner can hide their personal calendar events from their partner.
+  hidePersonalEvents Boolean @default(false) @map("hide_personal_events")
+
+  pairId String? @map("pair_id")
+  pair   Pair?   @relation(fields: [pairId], references: [id])
+
+  createdEvents  Event[]        @relation("EventCreatedBy")
+  ownedEvents    Event[]        @relation("EventOwner")
+  createdTasks   Task[]         @relation("TaskCreatedBy")
+  assignedTasks  Task[]         @relation("TaskAssignedTo")
+  completedTasks Task[]         @relation("TaskCompletedBy")
+  createdWishlists Wishlist[]   @relation("WishlistCreatedBy")
+  ownedWishItems WishlistItem[] @relation("ItemOwner")
+  reservedItems  WishlistItem[] @relation("ItemReservedBy")
+
+  notificationSettings NotificationSettings?
+  notificationDeliveries NotificationDelivery[]
+  receivedEventReminders EventReminder[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+// One row per user, created lazily on first read or delivery. Each column
+// is a toggle on the settings screen. The bot checks it before each send;
+// the schema defaults are the only source of truth for new users.
+model NotificationSettings {
+  id     String @id @default(cuid())
+  userId String @unique @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  eventReminders      Boolean @default(true) @map("event_reminders")
+  newTask             Boolean @default(true) @map("new_task")
+  taskCompleted       Boolean @default(false) @map("task_completed")
+  newWishlistItem     Boolean @default(true) @map("new_wishlist_item")
+  growthStageChanged  Boolean @default(true) @map("growth_stage_changed")
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("notification_settings")
+}
+
+model Pair {
+  id         String @id @default(cuid())
+  inviteCode String @unique @map("invite_code")
+
+  anniversaryDate DateTime? @map("anniversary_date")
+  photoUrl        String?   @map("photo_url")
+  plantName       String    @default("Росток") @map("plant_name")
+  femaleUserId    String?   @map("female_user_id")
+
+  users     User[]
+  events    Event[]
+  tasks     Task[]
+  taskCategories TaskCategory[]
+  wishlists Wishlist[]
+  growthActivities GrowthActivity[]
+  uploadedPhotos UploadedPhoto[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("pairs")
+}
+
+model UploadedPhoto {
+  id        String   @id @default(cuid())
+  pairId    String   @map("pair_id")
+  pair      Pair     @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([pairId])
+  @@map("uploaded_photos")
+}
+
+// Immutable milestones used for lifetime growth. APP_VISIT is unique per
+// member and Moscow calendar day. Keeping source ids as plain text preserves
+// task and event milestones when their source rows are later deleted.
+model GrowthActivity {
+  id         String             @id @default(cuid())
+  pairId     String             @map("pair_id")
+  pair       Pair               @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  actorId    String             @map("actor_id")
+  kind       GrowthActivityKind
+  sourceId   String             @map("source_id")
+  occurredAt DateTime           @map("occurred_at")
+
+  @@unique([kind, sourceId])
+  @@index([pairId, occurredAt])
+  @@map("growth_activities")
+}
+
+model Event {
+  id     String @id @default(cuid())
+  pairId String @map("pair_id")
+  pair   Pair   @relation(fields: [pairId], references: [id], onDelete: Cascade)
+
+  title    String
+  note     String?
+  startsAt DateTime @map("starts_at")
+  isAllDay Boolean  @default(false) @map("is_all_day")
+  // null follows the event audience: shared = green, personal = forest green.
+  color    EventColor?
+
+  recurrence    Recurrence @default(NONE)
+  recurrenceEnd DateTime?  @map("recurrence_end")
+
+  // Minutes before an occurrence to send a reminder via the bot, null = none.
+  reminderOffsetMinutes Int? @map("reminder_offset_minutes")
+
+  createdById String @map("created_by")
+  createdBy   User   @relation("EventCreatedBy", fields: [createdById], references: [id])
+
+  // null = shared by the pair; otherwise a personal event for this member.
+  ownerId String? @map("owner_id")
+  owner   User?   @relation("EventOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  reminders EventReminder[]
+  notificationDeliveries NotificationDelivery[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([pairId, startsAt])
+  @@index([pairId, ownerId])
+  @@map("events")
+}
+
+// One row per recipient and occurrence actually sent. Recurring event
+// occurrences are expanded at scan time, not stored as event rows.
+model EventReminder {
+  id           String   @id @default(cuid())
+  eventId      String   @map("event_id")
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  recipientId  String   @map("recipient_id")
+  recipient    User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  occurrenceAt DateTime @map("occurrence_at")
+  sentAt       DateTime @default(now()) @map("sent_at")
+
+  @@unique([eventId, occurrenceAt, recipientId])
+  @@map("event_reminders")
+}
+
+// Persistent delivery queue. A unique key prevents repeated API calls and
+// scheduler ticks from producing duplicate messages for the same recipient.
+model NotificationDelivery {
+  id            String           @id @default(cuid())
+  kind          NotificationKind
+  dedupeKey     String           @unique @map("dedupe_key")
+  recipientId   String           @map("recipient_id")
+  recipient     User             @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  text          String
+  eventId       String?          @map("event_id")
+  event         Event?           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  occurrenceAt  DateTime?        @map("occurrence_at")
+  attempts      Int              @default(0)
+  nextAttemptAt DateTime         @default(now()) @map("next_attempt_at")
+  lockedUntil   DateTime?        @map("locked_until")
+  processedAt   DateTime?        @map("processed_at")
+  sentAt        DateTime?        @map("sent_at")
+  lastError     String?          @map("last_error")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  @@index([processedAt, nextAttemptAt])
+  @@map("notification_deliveries")
+}
+
+model Task {
+  id     String @id @default(cuid())
+  pairId String @map("pair_id")
+  pair   Pair   @relation(fields: [pairId], references: [id], onDelete: Cascade)
+
+  title  String
+  note   String?
+  status TaskStatus @default(OPEN)
+  dueAt  DateTime?  @map("due_at")
+
+  categoryId String?       @map("category_id")
+  category   TaskCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  // null = "free" task, anyone in the pair can pick it up
+  assignedToId String? @map("assigned_to")
+  assignedTo   User?   @relation("TaskAssignedTo", fields: [assignedToId], references: [id])
+
+  // True if created with no assignee. Set once at creation, never touched
+  // again — lets reopening a DONE task release it back to the pair (see
+  // PATCH /api/tasks/:id) instead of leaving it tied forever to whoever
+  // happened to finish it, even though it was never theirs specifically.
+  startedFree Boolean @default(false) @map("started_free")
+
+  createdById String @map("created_by")
+  createdBy   User   @relation("TaskCreatedBy", fields: [createdById], references: [id])
+
+  completedById String?   @map("completed_by")
+  completedBy   User?     @relation("TaskCompletedBy", fields: [completedById], references: [id])
+  completedAt   DateTime? @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([pairId, status])
+  @@index([pairId, categoryId])
+  @@map("tasks")
+}
+
+model TaskCategory {
+  id     String @id @default(cuid())
+  pairId String @map("pair_id")
+  pair   Pair   @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  name   String
+  tasks  Task[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([pairId, name])
+  @@map("task_categories")
+}
+
+model Wishlist {
+  id     String @id @default(cuid())
+  pairId String @map("pair_id")
+  pair   Pair   @relation(fields: [pairId], references: [id], onDelete: Cascade)
+
+  title        String
+  occasionDate DateTime? @map("occasion_date")
+
+  createdById String @map("created_by")
+  createdBy   User   @relation("WishlistCreatedBy", fields: [createdById], references: [id])
+
+  items WishlistItem[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([pairId])
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  wishlistId String   @map("wishlist_id")
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+
+  // Who this gift is for — determines whose reservation is hidden from
+  // whom. See assertGiftVisibility() in the wishlists service.
+  ownerId String @map("owner_id")
+  owner   User   @relation("ItemOwner", fields: [ownerId], references: [id])
+
+  title    String
+  note     String?
+  priceRub Int?    @map("price_rub")
+  url      String?
+  photoUrl String? @map("photo_url")
+
+  reservedById String?   @map("reserved_by")
+  reservedBy   User?     @relation("ItemReservedBy", fields: [reservedById], references: [id])
+  reservedAt   DateTime? @map("reserved_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([wishlistId])
+  @@map("wishlist_items")
+}
